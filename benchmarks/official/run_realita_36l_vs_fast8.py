@@ -442,8 +442,16 @@ def run_vae_pass(
             raw_dir = raw_root / cid / sz
             raw_dir.mkdir(parents=True, exist_ok=True)
             budget = h3_stream_vram_budget(short_side, w, h, nvml.total_mib)
-            dit_cache = min(budget["dit_weight_cache_mib"], 8192 if nvml.total_mib < 28000 else 12288)
-            dit_reserve = max(budget["dit_weight_cache_reserve_mib"], 7168 if nvml.total_mib < 28000 else 5632)
+            if nvml.total_mib < 28000:
+                if short_side >= 512:
+                    dit_cache = min(budget["dit_weight_cache_mib"], 6144)
+                    dit_reserve = max(budget["dit_weight_cache_reserve_mib"], 8192)
+                else:
+                    dit_cache = min(budget["dit_weight_cache_mib"], 8192)
+                    dit_reserve = max(budget["dit_weight_cache_reserve_mib"], 7168)
+            else:
+                dit_cache = min(budget["dit_weight_cache_mib"], 12288)
+                dit_reserve = max(budget["dit_weight_cache_reserve_mib"], 5632)
             prompt_sig = hashlib.sha1(c["h3_prompt"].strip().encode("utf-8")).hexdigest()[:6]
             case_seed = int(c.get("h3_seed", 42))
             req = {
@@ -512,8 +520,23 @@ def run_vae_pass(
                 w_path.write_text(json.dumps(w_req, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
                 _ = daemon.run_request(w_path)
 
-            with nvml.sample_peak() as pk:
-                res = daemon.run_request(req_path)
+            try:
+                with nvml.sample_peak() as pk:
+                    res = daemon.run_request(req_path)
+            except RuntimeError as e:
+                if "out of memory" in str(e).lower():
+                    req["dit_weight_cache_mib"] = max(1024, int(req["dit_weight_cache_mib"]) // 2)
+                    req["dit_weight_cache_reserve_mib"] = int(req["dit_weight_cache_reserve_mib"]) + 2048
+                    req["async_vae"] = False
+                    req_path.write_text(json.dumps(req, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+                    print(
+                        f"  [OOM-retry] {cid} {sz}: cache={req['dit_weight_cache_mib']} reserve={req['dit_weight_cache_reserve_mib']} async_vae=False",
+                        flush=True,
+                    )
+                    with nvml.sample_peak() as pk:
+                        res = daemon.run_request(req_path)
+                else:
+                    raise
             peak_mib = pk.peak_mib
 
             chunks = res.get("chunk_reports") or []

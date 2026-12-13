@@ -286,117 +286,134 @@ def main() -> None:
         print("[plan] nothing to do!", flush=True)
         return
 
-    proc = start_daemon(vidu_bin, cfg, gpu_flags)
-    preencode_and_load(proc, all_jobs)
+    # On <28 GiB GPUs (e.g. RTX 4090 22-24 GiB), BF16 backbone cache (~15.2 GiB) fits <=384
+    # cleanly, while >=480 activations need packed INT4 backbone (~4.5 GiB) to avoid OOM.
+    batches: list[tuple[str, list[dict], list[str]]] = []
+    if float(gpu_info.get("vram_gib", 0.0)) < 28.0 and "--cache-backbone-bf16" in gpu_flags:
+        small_jobs = [j for j in todo if int(j["short_side"]) <= 384]
+        large_jobs = [j for j in todo if int(j["short_side"]) > 384]
+        if small_jobs:
+            batches.append(("<=384 (bf16-bb)", small_jobs, list(gpu_flags)))
+        if large_jobs:
+            compact_flags = [f for f in gpu_flags if f != "--cache-backbone-bf16"]
+            batches.append((">=480 (int4-bb)", large_jobs, compact_flags))
+    else:
+        batches.append(("all", todo, list(gpu_flags)))
 
     t_start = time.time()
     passed = 0
     failed = 0
-
     warm_dir = Path(cfg["scratch_dir"]) / "warmup"
-    if not args.no_warmup:
-        wjob = next((j for j in todo if j["do_2x"]), todo[0])
-        warm_dir.mkdir(parents=True, exist_ok=True)
-        w1 = warm_dir / "w1.mp4"
-        w2 = warm_dir / "w2.mp4"
-        for p in (w1, w2):
-            p.unlink(missing_ok=True)
-        print(f"[warmup-bb] {wjob['case_id']} {wjob['width']}x{wjob['height']}...", flush=True)
-        send_cmd(proc, {
-            "cmd": "run_backbone",
-            "job_id": "__warmup__",
-            "prompt_key": wjob["case_id"],
-            "image": wjob["image"],
-            "audio": wjob["audio"],
-            "width": int(wjob["width"]),
-            "height": int(wjob["height"]),
-            "duration": float(wjob.get("duration", 5.0)),
-            "seed": int(wjob.get("seed", 42)),
-            "output_1x": str(w1),
-            "output_2x": str(w2) if wjob["do_2x"] else None,
-        })
-        wev = read_event(proc, expected={"backbone_done"})
-        print(f"[warmup-bb] done: bb={wev.get('backbone_s', 0):.2f}s vram={wev.get('vram_backbone_mib', 0):.0f}MiB", flush=True)
 
-    pending_ids: list[tuple[str, dict]] = []
-    for idx, job in enumerate(todo, 1):
-        jid = f"{job['case_id']}__{job['size_label_1x']}"
-        out_1x = Path(job["out_1x"])
-        out_2x = Path(job["out_2x"]) if (job["do_2x"] and job.get("out_2x")) else None
-        out_1x.parent.mkdir(parents=True, exist_ok=True)
-        out_1x.unlink(missing_ok=True)
-        if out_2x:
-            out_2x.unlink(missing_ok=True)
+    for batch_label, batch_jobs, batch_flags in batches:
+        print(f"\n[batch] starting '{batch_label}' ({len(batch_jobs)} base jobs) flags={batch_flags}", flush=True)
+        proc = start_daemon(vidu_bin, cfg, batch_flags)
+        preencode_and_load(proc, all_jobs)
 
-        send_cmd(proc, {
-            "cmd": "run_backbone",
-            "job_id": jid,
-            "prompt_key": job["case_id"],
-            "image": job["image"],
-            "audio": job["audio"],
-            "width": int(job["width"]),
-            "height": int(job["height"]),
-            "duration": float(job.get("duration", 5.0)),
-            "seed": int(job.get("seed", 42)),
-            "output_1x": str(out_1x),
-            "output_2x": str(out_2x) if out_2x else None,
-        })
-        ev = read_event(proc, expected={"backbone_done"})
-        if ev.get("event") == "backbone_done" and ev.get("status") == "passed":
-            pending_ids.append((jid, job))
-            print(
-                f"[BB {idx:3d}/{len(todo)}] {job['case_id']:<22s} {job['width']:3d}x{job['height']:<4d} "
-                f"bb={ev['backbone_s']:.2f}s | vram={ev['vram_backbone_mib']:.0f}MiB",
-                flush=True,
-            )
-        else:
-            failed += 1
-            print(f"[BB {idx:3d}/{len(todo)}] FAILED {jid}: {ev}", flush=True)
+        if not args.no_warmup:
+            wjob = next((j for j in batch_jobs if j["do_2x"]), batch_jobs[0])
+            warm_dir.mkdir(parents=True, exist_ok=True)
+            w1 = warm_dir / "w1.mp4"
+            w2 = warm_dir / "w2.mp4"
+            for p in (w1, w2):
+                p.unlink(missing_ok=True)
+            print(f"[warmup-bb] {wjob['case_id']} {wjob['width']}x{wjob['height']}...", flush=True)
+            send_cmd(proc, {
+                "cmd": "run_backbone",
+                "job_id": "__warmup__",
+                "prompt_key": wjob["case_id"],
+                "image": wjob["image"],
+                "audio": wjob["audio"],
+                "width": int(wjob["width"]),
+                "height": int(wjob["height"]),
+                "duration": float(wjob.get("duration", 5.0)),
+                "seed": int(wjob.get("seed", 42)),
+                "output_1x": str(w1),
+                "output_2x": str(w2) if wjob["do_2x"] else None,
+            })
+            wev = read_event(proc, expected={"backbone_done"})
+            print(f"[warmup-bb] done: bb={wev.get('backbone_s', 0):.2f}s vram={wev.get('vram_backbone_mib', 0):.0f}MiB", flush=True)
 
-    if not args.no_warmup:
-        print("[warmup-ref] running Refiner + NanoVSR warmup...", flush=True)
-        send_cmd(proc, {"cmd": "run_refiner", "job_id": "__warmup__"})
-        wev = read_event(proc, expected={"done"})
-        if wev.get("event") == "done":
-            st = wev["stages"]
-            print(
-                f"[warmup-ref] done: 1x={wev['fps_1x']:.2f}fps ({st['gen_1x_s']:.2f}s) "
-                f"2x={wev['fps_2x']:.2f}fps ({st['gen_2x_s']:.2f}s) "
-                f"peak_vram={wev['vram_mib']['peak']:.0f}MiB",
-                flush=True,
-            )
-        for p in (warm_dir / "w1.mp4", warm_dir / "w2.mp4"):
-            p.unlink(missing_ok=True)
+        pending_ids: list[tuple[str, dict]] = []
+        for idx, job in enumerate(batch_jobs, 1):
+            jid = f"{job['case_id']}__{job['size_label_1x']}"
+            out_1x = Path(job["out_1x"])
+            out_2x = Path(job["out_2x"]) if (job["do_2x"] and job.get("out_2x")) else None
+            out_1x.parent.mkdir(parents=True, exist_ok=True)
+            out_1x.unlink(missing_ok=True)
+            if out_2x:
+                out_2x.unlink(missing_ok=True)
 
-    t_ref_start = time.time()
-    for idx, (jid, job) in enumerate(pending_ids, 1):
-        out_2x = Path(job["out_2x"]) if (job["do_2x"] and job.get("out_2x")) else None
-        send_cmd(proc, {"cmd": "run_refiner", "job_id": jid})
-        ev = read_event(proc, expected={"done"})
-        if ev.get("event") == "done" and ev.get("status") == "passed":
-            write_job_jsons(job, ev, gpu_info)
-            passed += 1
-            st = ev["stages"]
-            vr = ev["vram_mib"]
-            elapsed = time.time() - t_ref_start
-            eta = (elapsed / idx) * (len(pending_ids) - idx)
-            s2_str = f" | 2x={ev['fps_2x']:.2f}fps ({st['gen_2x_s']:.2f}s, sr={st['nanovsr_2x_s']:.2f}s)" if out_2x else ""
-            print(
-                f"[RF {idx:3d}/{len(pending_ids)}] {job['case_id']:<22s} {job['width']:3d}x{job['height']:<4d} "
-                f"1x={ev['fps_1x']:.2f}fps ({st['gen_1x_s']:.2f}s: bb={st['backbone_s']:.2f}s ref={st['refiner_stage_s']:.2f}s)"
-                f"{s2_str} | peak={vr['peak']:.0f}MiB | ETA {eta/60:.1f}m",
-                flush=True,
-            )
-        else:
-            failed += 1
-            print(f"[RF {idx:3d}/{len(pending_ids)}] FAILED {jid}: {ev}", flush=True)
+            send_cmd(proc, {
+                "cmd": "run_backbone",
+                "job_id": jid,
+                "prompt_key": job["case_id"],
+                "image": job["image"],
+                "audio": job["audio"],
+                "width": int(job["width"]),
+                "height": int(job["height"]),
+                "duration": float(job.get("duration", 5.0)),
+                "seed": int(job.get("seed", 42)),
+                "output_1x": str(out_1x),
+                "output_2x": str(out_2x) if out_2x else None,
+            })
+            ev = read_event(proc, expected={"backbone_done"})
+            if ev.get("event") == "backbone_done" and ev.get("status") == "passed":
+                pending_ids.append((jid, job))
+                print(
+                    f"[BB {idx:3d}/{len(batch_jobs)}] {job['case_id']:<22s} {job['width']:3d}x{job['height']:<4d} "
+                    f"bb={ev['backbone_s']:.2f}s | vram={ev['vram_backbone_mib']:.0f}MiB",
+                    flush=True,
+                )
+            else:
+                failed += 1
+                print(f"[BB {idx:3d}/{len(batch_jobs)}] FAILED {jid}: {ev}", flush=True)
 
-    try:
-        send_cmd(proc, {"cmd": "quit"})
-        read_event(proc, expected={"bye"})
-    except Exception:
-        pass
-    proc.wait(timeout=15)
+        if not args.no_warmup and pending_ids:
+            print("[warmup-ref] running Refiner + NanoVSR warmup...", flush=True)
+            send_cmd(proc, {"cmd": "run_refiner", "job_id": "__warmup__"})
+            wev = read_event(proc, expected={"done"})
+            if wev.get("event") == "done":
+                st = wev["stages"]
+                print(
+                    f"[warmup-ref] done: 1x={wev['fps_1x']:.2f}fps ({st['gen_1x_s']:.2f}s) "
+                    f"2x={wev['fps_2x']:.2f}fps ({st['gen_2x_s']:.2f}s) "
+                    f"peak_vram={wev['vram_mib']['peak']:.0f}MiB",
+                    flush=True,
+                )
+            for p in (warm_dir / "w1.mp4", warm_dir / "w2.mp4"):
+                p.unlink(missing_ok=True)
+
+        t_ref_start = time.time()
+        for idx, (jid, job) in enumerate(pending_ids, 1):
+            out_2x = Path(job["out_2x"]) if (job["do_2x"] and job.get("out_2x")) else None
+            send_cmd(proc, {"cmd": "run_refiner", "job_id": jid})
+            ev = read_event(proc, expected={"done"})
+            if ev.get("event") == "done" and ev.get("status") == "passed":
+                write_job_jsons(job, ev, gpu_info)
+                passed += 1
+                st = ev["stages"]
+                vr = ev["vram_mib"]
+                elapsed = time.time() - t_ref_start
+                eta = (elapsed / idx) * (len(pending_ids) - idx)
+                s2_str = f" | 2x={ev['fps_2x']:.2f}fps ({st['gen_2x_s']:.2f}s, sr={st['nanovsr_2x_s']:.2f}s)" if out_2x else ""
+                print(
+                    f"[RF {idx:3d}/{len(pending_ids)}] {job['case_id']:<22s} {job['width']:3d}x{job['height']:<4d} "
+                    f"1x={ev['fps_1x']:.2f}fps ({st['gen_1x_s']:.2f}s: bb={st['backbone_s']:.2f}s ref={st['refiner_stage_s']:.2f}s)"
+                    f"{s2_str} | peak={vr['peak']:.0f}MiB | ETA {eta/60:.1f}m",
+                    flush=True,
+                )
+            else:
+                failed += 1
+                print(f"[RF {idx:3d}/{len(pending_ids)}] FAILED {jid}: {ev}", flush=True)
+
+        try:
+            send_cmd(proc, {"cmd": "quit"})
+            read_event(proc, expected={"bye"})
+        except Exception:
+            pass
+        proc.wait(timeout=15)
+
     print(f"[done] passed={passed} failed={failed} total_wall={(time.time()-t_start)/60:.1f}m", flush=True)
 
 

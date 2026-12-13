@@ -16,7 +16,7 @@
 | **Video VAE（FAST8 / Sol-24L / Full 36L）** | FP8 E4M3 cuBLASLt + SageAttention INT8 + 低优先级异步双流 + 零分配 `FlashScratch` + 8-warp 无屏障全局注意力 + GPU FidelityFX CAS（FAST8 `0.42` / **Sol-24L `0.25`** / 36L `0.28`） | **100% 全量生效！**（Ada SM 89 原生支持 FP8 E4M3 TC 与 INT8 SageAttention；通过 `--vae sol24` 可启用 24 层非因果 Sol-H3-VAE，与官方 PyTorch `NonCausalViTDecoder` 逐像素对齐 **64.19 dB PSNR**） |
 | **实时防闪烁 & Prompt 硬化** | `vae_stream_blend_rgb24_kernel` 尾帧 `f+6` 修复 + `pingpong_loop` + RefA2V 抗字幕/防遮挡 Prompt + `seed=43` | **100% 全量生效！** |
 | **原版 H3 + Pi-H3 1.5 2-step DWD** | `minimax_h3_ref2va_pi15_2step_dwd_nvfp4_convrot.safetensors`（0-VAE Sol DWD） | **100% 全量生效！**（走 SM89 INT8 Tensor Core W4A8 + 24 GB 自动显存配额） |
-| **Vidu S3 权重缓存策略** | `--cache-backbone-mxfp8 --cache-refiner-mxfp8 --cache-text-bf16 --sage-attention all` | `run_s3_batch.py` 自动切换为 `--cache-backbone-bf16 --cache-refiner-bf16 --sage-attention all`（免去 17 GB T5 BF16 缓存，两阶段卸载安全跑满 24 GB） |
+| **Vidu S3 权重缓存策略** | `--cache-backbone-mxfp8 --cache-refiner-mxfp8 --cache-text-bf16 --sage-attention all` | `run_s3_batch.py` 自动去掉 ~19 GB `--cache-refiner-bf16` 与 ~17 GB `--cache-text-bf16`（改用 packed INT8 Refiner），启用 `expandable_segments:True` 并按尺寸分批（`<=384` 用 `--cache-backbone-bf16 --sage-attention all`，`>=480` 切至 packed INT4 Backbone `--sage-attention all`，22–24 GB 全尺寸零 OOM） |
 | **24 GB 显存配额 & OOM 回退** | 32 GB 预算（`dit_cache=12288 / reserve=5632`） | 自动检测 NVML 总显存，24 GB 自动切至 `10240 / 6144`（544: `8192/7168`，640: `4096/8192`，768: `1024/10240`）并内置 OOM 自动降配重试 |
 
 ---

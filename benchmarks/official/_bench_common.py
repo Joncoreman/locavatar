@@ -188,6 +188,7 @@ def build_cuda_env(extra: dict[str, str] | None = None) -> dict[str, str]:
             dedup.append(p)
     if dedup:
         env["LD_LIBRARY_PATH"] = ":".join(dedup)
+    env.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
     if extra:
         env.update(extra)
     return env
@@ -198,7 +199,7 @@ def s3_gpu_profile_flags(vidu_bin: Path, gpu_info: dict, override: str = "auto")
     if override == "sm120":
         return ["--cache-backbone-mxfp8", "--cache-refiner-mxfp8", "--cache-text-bf16", "--sage-attention", "all"]
     if override == "sm89":
-        return ["--cache-backbone-bf16", "--cache-refiner-bf16", "--sage-attention", "all"]
+        return ["--cache-backbone-bf16", "--sage-attention", "all"]
 
     mxfp8 = False
     validator = vidu_bin.with_name("vidu_validate")
@@ -219,9 +220,11 @@ def s3_gpu_profile_flags(vidu_bin: Path, gpu_info: dict, override: str = "auto")
     if (mxfp8 or maj >= 12) and vram_gib >= 28.0:
         return ["--cache-backbone-mxfp8", "--cache-refiner-mxfp8", "--cache-text-bf16", "--sage-attention", "all"]
     if maj >= 8 and vram_gib >= 20.0:
-        # RTX 4090 / 24 GiB: Phase 1 loads Backbone only (~13.8 GiB), Phase 2 unloads Backbone & loads Refiner (~6.5 GiB).
-        # Skip --cache-text-bf16 (~17 GiB) so T5Gemma stays compact during preencode.
-        return ["--cache-backbone-bf16", "--cache-refiner-bf16", "--sage-attention", "all"]
+        # RTX 4090 / 24 GiB:
+        # - Skip --cache-refiner-bf16 (~19 GiB) -> use packed INT8 refiner (~9.5 GiB) so all sizes fit.
+        # - Skip --cache-text-bf16 (~17 GiB) -> keep T5Gemma compact during preencode.
+        # - Use --cache-backbone-bf16 (~14 GiB) for <=384; run_s3_batch automatically drops it for >=480.
+        return ["--cache-backbone-bf16", "--sage-attention", "all"]
     return ["--sage-attention", "all"] if maj >= 8 else []
 
 
