@@ -52,7 +52,22 @@
 </p>
 
 <p align="center">
-  <a href="https://huggingface.co/locraftapp/h3-realtime/resolve/main/demos/char01_compare_3in1_zh_480x2.mp4"><strong>▶ 播放三引擎同屏对比视频（1080p，30 秒）</strong></a>
+  <a href="https://huggingface.co/locraftapp/h3-realtime/resolve/main/demos/char01_compare_3in1_zh_480x2.mp4"><strong>▶ 播放 RTX 5090 三引擎同屏对比视频（480×2 → 960×1280，1080p）</strong></a>
+</p>
+
+同一套中英双语对话与角色在单卡 **RTX 4090（`sm_89`，22.5 GiB）** 上的 **`384×2`（`384×512` → `768×1024`）** 与 **`288×2`（`288×384` → `576×768`）** 三引擎同屏实测对比：
+
+<!-- GITHUB_INLINE_VIDEO: 将 char01_compare_3in1_zh_384x2_4090.mp4 拖入 GitHub 网页编辑框并替换下方链接即可直接内嵌播放 -->
+<p align="center">
+  <a href="https://huggingface.co/locraftapp/h3-realtime/resolve/main/demos/char01_compare_3in1_zh_384x2_4090.mp4">
+    <img src="docs/images/char01-compare-4090-zh.jpg" alt="播放 RTX 4090 三引擎同屏对比视频（中文 384×2）" width="900" />
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://huggingface.co/locraftapp/h3-realtime/resolve/main/demos/char01_compare_3in1_zh_384x2_4090.mp4"><strong>▶ 播放 RTX 4090 三引擎对比（384×2 → 768×1024，1080p）</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://huggingface.co/locraftapp/h3-realtime/resolve/main/demos/char01_compare_3in1_zh_288x2_4090.mp4"><strong>▶ 播放 RTX 4090 实时 288×2 对比（576×768）</strong></a>
 </p>
 
 ---
@@ -85,14 +100,32 @@
 | **512** | **Sol-H3（24L 非因果，CAS 0.25）** | **6.61 s** | **18.77 / 19.21 fps** | **2.63 s** | 28.09 GiB | **650.3 / 578** |
 | **512** | Full 36L（FP8+Sage，CAS 0.28） | 8.11 s | 15.29 / 15.57 fps | 6.31 s | 25.93 GiB | 687.8 / 541 |
 
-### 3. Vidu S3 分辨率扩展与 RTX 4090 / 多卡性能摘要
+### 3. RTX 4090（`sm_89`，22.5 GiB）全量官方评测实测汇总（648 / 648 零 OOM）
+
+单卡 **NVIDIA GeForce RTX 4090**（`sm_89`，23,028 MiB）完整跑通 **18 组官方用例 × 12 档尺寸 = 648 条 5 秒视频**（零 OOM）+ 6 用例 `384/480/512` 三档 VAE 对比 + `locavatar-char-01` 实时双语对比：
+
+| 尺寸 | Vidu S3（216/216 均值） | Realita H3 FAST8（216/216 均值） | 原版 H3 + Pi-H3 2-step DWD（216/216 均值） |
+| --- | ---: | ---: | ---: |
+| **`288`** / **`288+2x`** | **26.68** / **24.29 fps**（`17.1 GiB`） | 稳态 **18.64** / ~16.5 fps（`19.1 GiB`） | **24.54** / **21.20 fps**（`14.8 GiB`） |
+| **`384`** / **`384+2x`** | **16.61** / **14.83 fps**（`17.9 GiB`） | **12.23** / **10.70 fps**（`19.8 GiB`） | **15.09** / **12.83 fps**（`17.0 GiB`） |
+| **`480`** / **`480+2x`** | 10.38 / 9.03 fps（`14.2–15.7 GiB`） | **11.29** / **9.36 fps**（`20.8 GiB`） | 9.40 / 8.02 fps（`19.0 GiB`） |
+| **`512`** / **`512+2x`** | 9.43 / 8.05 fps（`14.7–16.4 GiB`） | **10.09** / **8.32 fps**（`21.5 GiB`） | 8.09 / 6.92 fps（`18.9 GiB`） |
+| **`544`** / **`640`** / **`768`** | **8.18** / 5.69 / 3.82 fps（`15.2–17.0 GiB`） | 稳态 **8.86** / **6.26** / **4.35 fps**（`22.4 GiB`） | 7.01 / 4.46 / 3.04 fps（`17.2–18.7 GiB`） |
+
+- **RTX 4090 `locavatar-char-01` 实时对比实测**：
+  - `288×2`（`576×768`）：Vidu S3 纯流式 **24.57 fps**（含未压缩 RGB 落盘 `18.69 fps`，TTFF `2.6–4.9s`，`21.5 GiB`）；Realita H3（Sol-24L）1× 稳态 **21.5 fps** / 2× **12.82 fps**（TTFF **1.99s**，`20.0 GiB`）。
+  - `384×2`（`768×1024`）：Vidu S3 纯流式 **15.63 fps**（含落盘 `12.37 fps`，TTFF `4.2–6.5s`，`22.5 GiB`）；Realita H3（Sol-24L）1× 稳态 **16.8 fps** / 2× **8.86 fps**（TTFF **2.34s**，`21.9 GiB`）。
+- **RTX 4090 Sol-H3（24L）vs Full 36L VAE**（6 组官方用例均值）：Sol-24L 解码提速 **2.03×–2.50×**（`384`: `2.78s` vs `5.64s`、`480`: `4.35s` vs `9.06s`、`512`: `4.65s` vs `11.63s`），且 Tenengrad 清晰度更高（`638/606/599` vs `580/571/563`）。
+- **24 GB 显存 `--cache-backbone-bf16` 重要提示**：在 RTX 4090（22–24 GB）上，**实时 `--live-worker` 切勿传 `--cache-backbone-bf16`**（14 GiB BF16 Backbone + 9.5 GiB INT8 Refiner > 23.5 GiB 会触发 Unified Memory 频繁换页，导致帧率腰斩：`288×2` `24.57 → 13.61 fps`、`384×2` `15.63 → 8.88 fps`），离线批处理 `>=480` 也会 OOM；改用紧凑的 `--sage-attention all`（~15 GiB）即可提速近 2 倍且零 OOM。同时 24 GB 卡**禁止传 `--cache-refiner-bf16`**（~19 GiB）。详见 [docs/RTX4090_SYNC_AND_BENCHMARK.md](docs/RTX4090_SYNC_AND_BENCHMARK.md) 与 [docs/VIDU_S3.md](docs/VIDU_S3.md)。
+
+### 4. Vidu S3 分辨率扩展与多卡性能摘要
 
 | 显卡与引擎 | 基础 → 输出分辨率 | 热态吞吐 | 关键配置说明 |
 | --- | --- | ---: | --- |
 | **RTX 5090 · Vidu S3** | `384×640` → **`768×1280`** (2×) | **40.66 fps**（`1.69× 实时`） | MXFP8 + Sage + NanoVSR（`VIDU_FAST_CUDNN=1` 可达 `42.19 fps`） |
 | **RTX 5090 · Vidu S3** | `480×800` → **`960×1600`** (2×) | **26.99 fps**（`1.12× 实时`） | 基础 1× `33.09 fps`；`512×864` 2× 为 `22.90 fps` |
-| **RTX 4090 · Vidu S3** | `288×480` → **`576×960`** (2×) | **24.72 fps**（`1.03× 实时`） | BF16 Backbone 缓存 + SageAttention + `--weight-cache` |
-| **RTX 4090 · Realita H3** | `288×480`（因果流式） | **27.19 fps**（`1.13× 实时`） | SM89 W4A8 INT8/FP8 TC + 三级锁页内存异步 DMA（溢存提速 **3.65×**） |
+| **RTX 4090 · Vidu S3** | `288×384` → **`576×768`** (2×) | **24.57 fps**（`1.02× 实时`） | INT4/INT8 紧凑常驻 `--live-worker` + Sage（18 用例批处理均值 `24.29 fps`） |
+| **RTX 4090 · Realita H3** | `288×384`（因果流式） | **21.5 fps**（`Sol-24L`）/ **18.6 fps**（`288×512`） | SM89 W4A8 INT8/FP8 TC + 三级锁页内存异步 DMA（溢存提速 **3.65×**） |
 | **4× RTX 2080 Ti · Vidu S3** | `288×480` → **`576×960`** (2×) | **16.17 fps** | `--pipeline` 4 卡并发流水线 |
 
 - **语音链路（RTX 5090）**：**ASR**（`SenseVoice-Small-INT8`，CPU 4 线程）4.8 秒音频仅 **71.4 ms**（~67× 实时）；**TTS**（`MOSS-TTS-Nano-100M`，CUDA）约 **4.5× 实时**，原生 48 kHz 立体声输出。

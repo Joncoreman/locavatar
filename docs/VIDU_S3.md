@@ -90,7 +90,9 @@ export OMP_NUM_THREADS=12 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
   --output output-nvfp4.mp4
 ```
 
-- **RTX 4090 (`sm_89`)**: replace `--cache-backbone-mxfp8 --cache-refiner-mxfp8` with `--cache-backbone-bf16` and use `--avatar-size 288 480` (24.72 fps @ 576×960).
+- **RTX 4090 (`sm_89`, 24 GB) cache flags (important)**:
+  - **CLI / two-stage `--batch-daemon`**: never pass `--cache-refiner-bf16` (~19 GiB, OOMs even at `384`) or `--cache-text-bf16` (~17 GiB). Use `--cache-backbone-bf16 --sage-attention all` for `<=384` (up to **24.29–24.72 fps** at `288×2`), and omit `--cache-backbone-bf16` (using packed INT4 Backbone `--sage-attention all`) for `>=480` so all resolutions up to `768×1344` run OOM-free.
+  - **Interactive `--live-worker` / Web Demo**: **omit `--cache-backbone-bf16`** and pass `--sage-attention all` only. Keeping BF16 Backbone (~14 GiB) + INT8 Refiner (~9.5 GiB) > 23.5 GiB forces Unified Memory PCIe thrashing every turn (cutting FPS in half: `288×2` `24.57 → 13.61 fps`, `384×2` `15.63 → 8.88 fps`), whereas compact INT4 Backbone (~5.5 GiB) + INT8 Refiner (~9.5 GiB) stays hot in HBM (~15 GiB total) for **24.57 fps** at `288×2` and **15.63 fps** at `384×2`.
 - **Fast warm reloads (`--weight-cache`)**: persists folded AdaLN & pre-packed weights on local SSD/NVMe, cutting Backbone + Refiner load time from ~60 s down to **~4.7 s** (`PSNR = inf` bit-exact parity).
 - **RTX 5090 Dual-Resident Live Worker**: `vidu_generate --live-worker` automatically keeps both MXFP8/NVFP4 Backbone and Refiner resident in native HBM on `>= 28 GiB` GPUs with an async pinned-memory pipe writer, reaching **29.7 fps** at `480×640 → 960×1280` (`480×2` SR).
 

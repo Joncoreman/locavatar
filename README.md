@@ -52,7 +52,22 @@ Same anime portrait (`locavatar-char-01`, 3:4), identical 3-turn local MOSS-TTS 
 </p>
 
 <p align="center">
-  <a href="https://huggingface.co/locraftapp/h3-realtime/resolve/main/demos/char01_compare_3in1_en_480x2.mp4"><strong>▶ Watch 3-Engine Comparison Video (1080p, 36 s)</strong></a>
+  <a href="https://huggingface.co/locraftapp/h3-realtime/resolve/main/demos/char01_compare_3in1_en_480x2.mp4"><strong>▶ Watch RTX 5090 3-Engine Comparison (480×2 → 960×1280, 1080p)</strong></a>
+</p>
+
+Same 3-engine comparison measured on a single **RTX 4090 (`sm_89`, 22.5 GiB)** at **`384×2` (`384×512` → `768×1024`)** and **`288×2` (`288×384` → `576×768`)**:
+
+<!-- GITHUB_INLINE_VIDEO: Drag char01_compare_3in1_en_384x2_4090.mp4 into GitHub editor and paste the user-attachments URL here for native inline playback -->
+<p align="center">
+  <a href="https://huggingface.co/locraftapp/h3-realtime/resolve/main/demos/char01_compare_3in1_en_384x2_4090.mp4">
+    <img src="docs/images/char01-compare-4090-en.jpg" alt="Play the RTX 4090 3-Engine Side-by-Side Comparison (EN, 384x2)" width="900" />
+  </a>
+</p>
+
+<p align="center">
+  <a href="https://huggingface.co/locraftapp/h3-realtime/resolve/main/demos/char01_compare_3in1_en_384x2_4090.mp4"><strong>▶ Watch RTX 4090 3-Engine Comparison (384×2 → 768×1024, 1080p)</strong></a>
+  &nbsp;·&nbsp;
+  <a href="https://huggingface.co/locraftapp/h3-realtime/resolve/main/demos/char01_compare_3in1_en_288x2_4090.mp4"><strong>▶ Watch RTX 4090 Real-Time 288×2 Comparison (576×768)</strong></a>
 </p>
 
 ---
@@ -85,14 +100,32 @@ Strictly controlled A/B (same SVDQuant-r32 NVFP4 DiT, 4-bit Qwen3-VL-32B, seed &
 | **512** | **Sol-H3 (24L non-causal, CAS 0.25)** | **6.61 s** | **18.77 / 19.21 fps** | **2.63 s** | 28.09 GiB | **650.3 / 578** |
 | **512** | Full 36L (FP8+Sage, CAS 0.28) | 8.11 s | 15.29 / 15.57 fps | 6.31 s | 25.93 GiB | 687.8 / 541 |
 
-### 3. Vidu S3 Resolution Scaling & RTX 4090 / Multi-GPU Highlights
+### 3. RTX 4090 (`sm_89`, 22.5 GiB) Full Official Benchmark Summary (648 / 648 OOM-Free)
+
+Measured on a single **NVIDIA GeForce RTX 4090** (`sm_89`, 23,028 MiB) across all **18 official test cases × 12 sizes = 648 videos** (5 s clips, 0 OOM) plus the 6-case `384/480/512` VAE A/B and `locavatar-char-01` live showcase:
+
+| Size | Vidu S3 (`216/216` Mean) | Realita H3 FAST8 (`216/216` Mean) | Orig H3 + Pi-H3 2-step DWD (`216/216` Mean) |
+| --- | ---: | ---: | ---: |
+| **`288`** / **`288+2x`** | **26.68** / **24.29 fps** (`17.1 GiB`) | steady **18.64** / ~16.5 fps (`19.1 GiB`) | **24.54** / **21.20 fps** (`14.8 GiB`) |
+| **`384`** / **`384+2x`** | **16.61** / **14.83 fps** (`17.9 GiB`) | **12.23** / **10.70 fps** (`19.8 GiB`) | **15.09** / **12.83 fps** (`17.0 GiB`) |
+| **`480`** / **`480+2x`** | 10.38 / 9.03 fps (`14.2–15.7 GiB`) | **11.29** / **9.36 fps** (`20.8 GiB`) | 9.40 / 8.02 fps (`19.0 GiB`) |
+| **`512`** / **`512+2x`** | 9.43 / 8.05 fps (`14.7–16.4 GiB`) | **10.09** / **8.32 fps** (`21.5 GiB`) | 8.09 / 6.92 fps (`18.9 GiB`) |
+| **`544`** / **`640`** / **`768`** | **8.18** / 5.69 / 3.82 fps (`15.2–17.0 GiB`) | steady **8.86** / **6.26** / **4.35 fps** (`22.4 GiB`) | 7.01 / 4.46 / 3.04 fps (`17.2–18.7 GiB`) |
+
+- **RTX 4090 `locavatar-char-01` Live Showcase**:
+  - `288×2` (`576×768`): Vidu S3 **24.57 fps** pure streaming (`18.69 fps` w/ raw RGB disk capture, TTFF `2.6–4.9s`, `21.5 GiB`); Realita H3 (Sol-24L) **21.5 fps** 1× steady / **12.82 fps** 2× (TTFF **1.99 s**, `20.0 GiB`).
+  - `384×2` (`768×1024`): Vidu S3 **15.63 fps** pure streaming (`12.37 fps` w/ raw RGB disk capture, TTFF `4.2–6.5s`, `22.5 GiB`); Realita H3 (Sol-24L) **16.8 fps** 1× steady / **8.86 fps** 2× (TTFF **2.34 s**, `21.9 GiB`).
+- **RTX 4090 Sol-H3 (24L) vs Full 36L VAE** (6 official cases mean): Sol-24L speeds up VAE decoding **2.03×–2.50×** (`384`: `2.78 s` vs `5.64 s`, `480`: `4.35 s` vs `9.06 s`, `512`: `4.65 s` vs `11.63 s`) with higher Tenengrad sharpness (`638/606/599` vs `580/571/563`).
+- **24 GB `--cache-backbone-bf16` Note**: On 24 GB GPUs (RTX 4090), **do not pass `--cache-backbone-bf16`** in `--live-worker` (14 GiB BF16 Backbone + 9.5 GiB INT8 Refiner > 23.5 GiB causes Unified Memory PCIe thrashing and halves FPS: `288×2` `24.57 → 13.61 fps`, `384×2` `15.63 → 8.88 fps`) or at `>=480` in batch/CLI (OOM); use compact `--sage-attention all` instead (~15 GiB total). Never pass `--cache-refiner-bf16` (~19 GiB) on 24 GB cards. See [docs/RTX4090_SYNC_AND_BENCHMARK.md](docs/RTX4090_SYNC_AND_BENCHMARK.md) & [docs/VIDU_S3.md](docs/VIDU_S3.md).
+
+### 4. Vidu S3 Resolution Scaling & Multi-GPU Highlights
 
 | GPU & Engine | Base → Output Resolution | Warm Throughput | Notes |
 | --- | --- | ---: | --- |
 | **RTX 5090 · Vidu S3** | `384×640` → **`768×1280`** (2×) | **40.66 fps** (`1.69× RT`) | MXFP8 + Sage + NanoVSR (`42.19 fps` w/ `VIDU_FAST_CUDNN=1`) |
 | **RTX 5090 · Vidu S3** | `480×800` → **`960×1600`** (2×) | **26.99 fps** (`1.12× RT`) | Base `33.09 fps`; `512×864` 2×: `22.90 fps` |
-| **RTX 4090 · Vidu S3** | `288×480` → **`576×960`** (2×) | **24.72 fps** (`1.03× RT`) | BF16 backbone cache + SageAttention + `--weight-cache` |
-| **RTX 4090 · Realita H3** | `288×480` (causal streaming) | **27.19 fps** (`1.13× RT`) | SM89 W4A8 INT8/FP8 TC + 3-tier pinned RAM async DMA (**3.65×** under overflow) |
+| **RTX 4090 · Vidu S3** | `288×384` → **`576×768`** (2×) | **24.57 fps** (`1.02× RT`) | Compact INT4/INT8 `--live-worker` + Sage (`24.29 fps` 18-case batch mean) |
+| **RTX 4090 · Realita H3** | `288×384` (causal streaming) | **21.5 fps** (`Sol-24L`) / **18.6 fps** (`288×512`) | SM89 W4A8 INT8/FP8 TC + 3-tier pinned RAM async DMA (**3.65×** under overflow) |
 | **4× RTX 2080 Ti · Vidu S3** | `288×480` → **`576×960`** (2×) | **16.17 fps** | `--pipeline` 4-GPU concurrent mode |
 
 - **Speech Pipeline (RTX 5090)**: **ASR** (`SenseVoice-Small-INT8`, CPU 4t) **71.4 ms** for 4.8 s audio (~67× RT); **TTS** (`MOSS-TTS-Nano-100M`, CUDA) **~4.5× RT** native 48 kHz stereo.

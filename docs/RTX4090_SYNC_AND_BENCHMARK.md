@@ -183,7 +183,7 @@ $PY benchmarks/official/generate_report.py --benchmark-dir "$BENCH"
 
 仓库已提供完全便携的一键脚本 [`benchmarks/official/run_char01_showcase.py`](../benchmarks/official/run_char01_showcase.py)（默认自带 [`assets/demo/locavatar-char-01.jpg`](../assets/demo/locavatar-char-01.jpg)），在 RTX 4090 上会自动：
 - 自动发现 `build-sm89/bin/vidu_generate` 与 `build-sm89-h3/bin/{h3_stream_daemon,h3_generate}`；
-- Vidu S3 自动走 `--cache-backbone-bf16 --sage-attention all`（适配 24 GB 显存）；
+- Vidu S3 自动走 `--sage-attention all`（packed INT4 Backbone ~5.5 GiB + packed INT8 Refiner ~9.5 GiB ≈ 15 GiB，在 22–24 GB 卡上免去 `--cache-backbone-bf16` 引起的 Unified Memory 换页抖动，实时吞吐较 BF16 缓存提升 **+40%–+100%**）；
 - Realita H3 & 原版 H3 + Pi2 DWD 自动启用 24 GB 显存配额（`Sol-24L` 若存在则自动选用，也可用 `--h3-vae fast8` 跑更高帧率）+ OOM 自动降配重试；
 - 自动合成离线双语语音（MOSS-TTS-Nano）、6 条完整 LocAvatar Web 界面视频（1200×780）、2 条 1080p 三引擎同屏对比视频（标注实测 GPU 型号 / FPS / 显存 + GitHub 徽标）及同步播放对比页 `index.html`。
 
@@ -201,6 +201,66 @@ $PY benchmarks/official/generate_report.py --benchmark-dir "$BENCH"
 ```
 
 完成后可通过 Web Demo 的 `/benchmark/char01_showcase/index.html` 直接在线同步播放对比。
+
+---
+
+## 4.6 RTX 4090（`sm_89` / 23,028 MiB）实测全量评测结果 & `--cache-backbone-bf16` 注意事项
+
+> 测试环境：单卡 NVIDIA GeForce RTX 4090（`sm_89`，23,028 MiB / 22.49 GiB 可用显存，驱动 `560.35.03`，CUDA 12.1 + LibTorch 2.8.0 `cu126` / cuDNN 9.10），代码基线 `origin/h3`（`7b9f2c3` + `6e3e0d5`）。全量 **648/648 条** 三引擎矩阵 + **36/36 条** VAE A/B + **288×2 / 384×2** 双语 Showcase 全部 **零 OOM、零失败** 通过。
+
+### 重要说明：24 GB 显卡上 Vidu S3 `--cache-backbone-bf16` / `--cache-refiner-bf16` 的取舍
+
+| 运行模式 | 推荐参数（RTX 4090 / 24 GB） | 原因与实测差异 |
+| :--- | :--- | :--- |
+| **实时流式（`--live-worker` / Web Demo / Showcase）** | **`--sage-attention all`**（**不要传** `--cache-backbone-bf16` 与 `--cache-refiner-bf16`） | `--live-worker` 需在每轮对话中交替运行 Backbone 和 Refiner。开启 `--cache-backbone-bf16`（~14 GiB）叠加 packed INT8 Refiner（~9.5 GiB）> 23.5 GiB，会触发 CUDA Unified Memory 每轮来回换页，导致吞吐**腰斩**（`288×2` 从 **24.57 fps → 13.61 fps**，`384×2` 从 **15.63 fps → 8.88 fps**，TTFF 翻倍）。去掉 `--cache-backbone-bf16` 后，packed INT4 Backbone（~5.5 GiB）+ INT8 Refiner（~9.5 GiB）合计仅 ~15 GiB，两者几乎常驻 HBM（`xfer ≈ 0.07s`），直接提速 **+80%–+100%** 且全尺寸零 OOM。 |
+| **批处理 / 离线 CLI（`--batch-daemon` / 单次 `vidu_generate`）** | `<=384`：`--cache-backbone-bf16 --sage-attention all`<br>`>=480`：**`--sage-attention all`** | 批处理/单次 CLI 按两阶段执行（先卸载 Backbone 再加载 Refiner），两者不同时占显存：`<=384` 时 14 GiB BF16 Backbone 可安全驻留，带来最高速度（`288×2` 均值 **24.29 fps**、`384` 均值 **16.61 fps**）；`>=480` 激活显存增大，必须去掉 `--cache-backbone-bf16` 切至 packed INT4 Backbone 才能在 22–24 GB 上无 OOM 跑通至 `768×1344`。 |
+| **所有 24 GB 模式** | **禁止传 `--cache-refiner-bf16` 与 `--cache-text-bf16`** | Refiner BF16 缓存实测占 **~19 GiB**（超出 22–24 GB 预算，连 `384` 也会直接 OOM）；T5Gemma BF16 文本缓存占 **~17 GiB**。同时务必设置 `PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True`。 |
+
+### A. 18 组官方用例 × 12 档尺寸全量三引擎矩阵（648 / 648 通过，5s 均值）
+
+| 尺寸 | Vidu S3（216/216） | Realita H3 FAST8（216/216） | 原版 H3 + Pi-H3 2-step DWD（216/216） |
+| :--- | :--- | :--- | :--- |
+| **288** | **26.68 fps**（4.52s，17.1 GiB） | 稳态 **18.64 fps**（DiT 6.82s，19.1 GiB）\* | **24.54 fps**（5.07s，14.8 GiB） |
+| **288+2x** | **24.29 fps**（4.96s，17.1 GiB） | 稳态 ~16.5 fps\*（18.1 GiB） | **21.20 fps**（5.67s，14.8 GiB） |
+| **384** | **16.61 fps**（7.25s，17.9 GiB） | **12.23 fps**（稳态 12.49，10.19s，19.8 GiB） | **15.09 fps**（8.26s，17.0 GiB） |
+| **384+2x** | **14.83 fps**（8.10s，17.9 GiB） | **10.70 fps**（11.26s，18.9 GiB） | **12.83 fps**（9.39s，17.0 GiB） |
+| **480** | 10.38 fps（11.65s，14.2 GiB） | **11.29 fps**（稳态 11.67，11.00s，20.8 GiB） | 9.40 fps（13.35s，19.0 GiB） |
+| **480+2x** | 9.03 fps（13.42s，15.7 GiB） | **9.36 fps**（12.85s，20.2 GiB） | 8.02 fps（15.11s，19.0 GiB） |
+| **512** | 9.43 fps（12.78s，14.7 GiB） | **10.09 fps**（稳态 10.32，12.33s，21.5 GiB） | 8.09 fps（15.40s，18.9 GiB） |
+| **512+2x** | 8.05 fps（14.98s，16.4 GiB） | **8.32 fps**（14.47s，20.9 GiB） | 6.92 fps（17.42s，18.9 GiB） |
+| **544** | **8.18 fps**（14.75s，15.2 GiB） | 稳态 **8.86 fps**（DiT 14.01s，22.2 GiB）\* | 7.01 fps（17.85s，18.7 GiB） |
+| **544+2x** | **7.01 fps**（17.23s，17.2 GiB） | 稳态 ~7.3 fps\*（19.8 GiB） | 5.98 fps（20.24s，18.7 GiB） |
+| **640** | 5.69 fps（21.21s，15.3 GiB） | **6.03 fps**（稳态 6.26，20.64s，22.5 GiB） | 4.46 fps（28.34s，17.2 GiB） |
+| **768** | 3.82 fps（31.58s，17.0 GiB） | **4.25 fps**（稳态 4.35，29.26s，22.4 GiB） | 3.04 fps（41.07s，18.3 GiB） |
+
+*\*注：批处理中从 `544`（`dit_cache=8192`）切回下一用例 `288`（`dit_cache=10240`）会触发一次 ~20s 权重缓存重排，端到端 `gen_s` 计入了该开销，真实稳态推理速率以 `steady_chunk_fps` 为准。*
+
+### B. RTX 4090 上 Realita H3 三档 Video VAE 单变量对比（6 旗舰用例 × 384/480/512，36 / 36 通过）
+
+| 短边 | Video VAE 方案 | 稳态 FPS | DiT 耗时 | VAE 耗时 | 峰值显存（均值） | 清晰度（Lap / Ten） |
+| :--- | :--- | ---: | ---: | ---: | ---: | ---: |
+| **384** | FAST8（8L，CAS 0.42） | **12.12 fps** | 9.94s | 1.80s | 19.91 GiB | — |
+| **384** | **Sol-H3（24L 非因果，CAS 0.25）** | **10.39 fps** | 11.64s | **2.78s** | 21.98 GiB | **659.6 / 638** |
+| **384** | Full 36L（FP8+Sage，CAS 0.28） | 9.72 fps | 12.65s | 5.64s | 22.13 GiB | 703.9 / 580 |
+| **480** | FAST8（8L，CAS 0.42） | **11.51 fps** | 10.48s | 3.04s | 20.96 GiB | — |
+| **480** | **Sol-H3（24L 非因果，CAS 0.25）** | **10.11 fps** | 11.87s | **4.35s** | 22.46 GiB | **676.8 / 606** |
+| **480** | Full 36L（FP8+Sage，CAS 0.28） | 9.37 fps | 12.73s | 9.06s | 22.46 GiB | 733.7 / 571 |
+| **512** | FAST8（8L，CAS 0.42） | **10.27 fps** | 11.77s | 5.37s | 21.62 GiB | — |
+| **512** | **Sol-H3（24L 非因果，CAS 0.25）** | **9.01 fps** | 13.42s | **4.65s** | 22.42 GiB | **639.7 / 599** |
+| **512** | Full 36L（FP8+Sage，CAS 0.28） | 8.06 fps | 14.96s | 11.63s | 21.05 GiB | 673.2 / 563 |
+
+> RTX 4090 上 Sol-H3（24L）相比 Full 36L 的 VAE 解码提速 **2.03×–2.50×**，且 Tenengrad 边缘清晰度更高。
+
+### C. RTX 4090 `locavatar-char-01` 实时双语三引擎对照（`288×2` & `384×2`）
+
+| 档位（基础 → 输出） | 引擎 | 配置 | Showcase 实测 FPS（含落盘） | 纯流式无落盘 FPS | 首帧 TTFF | 峰值显存 |
+| :--- | :--- | :--- | ---: | ---: | ---: | ---: |
+| **288×2**<br>`288×384 → 576×768` | **Vidu S3** | INT4/INT8 紧凑常驻 + Sage + 2× NanoVSR | **18.69 fps** | **24.57 fps**（1.02× RT） | 4.96s（纯流式 2.6–3.1s） | 21.5 GiB |
+| | **Realita H3** | ConvRot NVFP4 + Sol-24L + 2× SR | 12.82 fps（1× 稳态 **21.5 fps**） | — | **1.99s** | **20.0 GiB** |
+| | **原版 H3 Pi2** | Ref2VA NVFP4 + Sol-24L + 2× NanoVSR | 5.55 fps | — | 28.32s（整段） | **18.1 GiB** |
+| **384×2**<br>`384×512 → 768×1024` | **Vidu S3** | INT4/INT8 紧凑常驻 + Sage + 2× NanoVSR | **12.37 fps** | **15.63 fps** | 6.52s（纯流式 4.18s） | 22.5 GiB |
+| | **Realita H3** | ConvRot NVFP4 + Sol-24L + 2× SR | 8.86 fps（1× 稳态 **16.8 fps**） | — | **2.34s** | 21.9 GiB |
+| | **原版 H3 Pi2** | Ref2VA NVFP4 + Sol-24L + 2× NanoVSR | 4.66 fps | — | 30.50s（整段） | **17.8 GiB** |
 
 ---
 
