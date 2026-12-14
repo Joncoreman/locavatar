@@ -34,13 +34,13 @@
 **LocAvatar** brings the entire real-time voice-to-video interactive avatar stack onto a **single local NVIDIA GPU** — with native C++20/CUDA engines for both **Vidu S3** and **SenseNova-Realita V1.0 (MiniMax-H3)**:
 
 - **100% Local & Privacy-Preserving**: Silero VAD, SenseVoice-Small-INT8 (ASR), MOSS-TTS-Nano-100M (TTS + zero-shot voice cloning), video generation (**Vidu S3** or **SenseNova-Realita H3**), and 2×/4× **NanoVSR** super-resolution all run locally.
-- **Above Real-Time Generation**: Up to **40.66 fps** (`384×2 → 768×1280`) and **29.7 fps** (`480×2 → 960×1280` streaming) with Vidu S3, and **29.0 fps** (`480×640` 1×) / **27.6 fps** (`384` Sol-24L VAE) with SenseNova-Realita H3 on a single RTX 5090; **24.7–27.2 fps** on RTX 4090.
+- **Above Real-Time Generation**: Up to **40.66 fps** (`384×2 → 768×1280`) and **29.7 fps** (`480×2 → 960×1280` streaming) with Vidu S3, and **29.0 fps** (`480×640` 1×) / **27.6 fps** (`384` Sol-24L VAE) with SenseNova-Realita H3 on a single RTX 5090; **24.57–26.68 fps** (`288×2` / `288` Vidu S3) and **21.5 fps** (`288` Sol-24L Realita H3) on a single RTX 4090.
 - **Dual-Engine Flexibility**: Switch live between **Vidu S3** (ultra-sharp 2-stage Backbone+Refiner) and **SenseNova-Realita H3** (17-frame causal KV-cache streaming, RefA2V & RefA2VA, FAST8 / 24L Sol-H3 / Full 36L Video VAEs).
 - **Custom Portraits & OpenAI-Compatible LLMs**: Upload any portrait ratio (`288×2` up to `768`), chat out of the box or connect any local/cloud OpenAI-compatible LLM.
 
 ---
 
-## Three-Engine Side-by-Side Comparison (`480×2` → `960×1280`)
+## Three-Engine Side-by-Side Comparison (RTX 5090 & RTX 4090)
 
 Same anime portrait (`locavatar-char-01`, 3:4), identical 3-turn local MOSS-TTS 48 kHz voice dialogue, comparing **Vidu S3** vs **SenseNova-Realita H3 (Sol-24L VAE)** vs **Original H3 (Pi-H3 1.5 2-step DWD)** on RTX 5090:
 

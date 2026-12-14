@@ -34,13 +34,13 @@
 **LocAvatar** 将完整的「语音检测 → 语音识别 → 对话生成 → 语音合成 → 口型同步视频生成 → 2×/4× 超分输出」全部压缩到**单张本地消费级 NVIDIA GPU** 上运行，原生提供 **Vidu S3** 与 **SenseNova-Realita V1.0（MiniMax-H3）** 双 C++20/CUDA 推理引擎：
 
 - **100% 本地闭环与隐私安全**：Silero VAD、SenseVoice-Small-INT8（ASR）、MOSS-TTS-Nano-100M（TTS + 零样本声音克隆）、**Vidu S3 / SenseNova-Realita H3** 视频生成及 **NanoVSR** 超分全链路本地执行。
-- **超越实时的生成吞吐**：单卡 RTX 5090 上 Vidu S3 可达 **40.66 fps**（`384×2 → 768×1280`）与 **29.7 fps**（`480×2 → 960×1280` 实时流式）；SenseNova-Realita H3 可达 **29.0 fps**（`480×640` 原生）与 **27.6 fps**（`384` Sol-24L VAE）；RTX 4090 上双引擎均突破 **24.7–27.2 fps** 实时线。
+- **超越实时的生成吞吐**：单卡 RTX 5090 上 Vidu S3 可达 **40.66 fps**（`384×2 → 768×1280`）与 **29.7 fps**（`480×2 → 960×1280` 实时流式）；SenseNova-Realita H3 可达 **29.0 fps**（`480×640` 原生）与 **27.6 fps**（`384` Sol-24L VAE）；单卡 RTX 4090 上 Vidu S3 `288×2` 实测 **24.57 fps**（`288` 批测均值 **26.68 fps**）、Realita H3 `Sol-24L` 可达 **21.5 fps**。
 - **双引擎与多档 VAE 自由切换**：支持 **Vidu S3**（两阶段高锐度 Backbone+Refiner）与 **SenseNova-Realita H3**（17 帧因果 KV-Cache 流式推理、RefA2V / RefA2VA、FAST8 / Sol-24L / Full 36L 三档 Video VAE）。
 - **任意人像 & 自由对接 LLM**：支持上传任意比例人像（`288×2` 至 `768`），开箱即用并可随时接入本地/云端 OpenAI 兼容大模型。
 
 ---
 
-## 三引擎同屏对比（`480×2` → `960×1280`）
+## 三引擎同屏对比（RTX 5090 & RTX 4090）
 
 同一张二次元角色人像（`locavatar-char-01`，3:4）与同一段本地 MOSS-TTS 48 kHz 三轮中文语音对话，在 RTX 5090 上同屏对比 **Vidu S3**、**SenseNova-Realita H3（Sol-24L VAE）** 与 **原版 H3（Pi-H3 1.5 2-step DWD）**：
 
