@@ -315,10 +315,13 @@ def run_s3_clips(
     weight_cache.mkdir(parents=True, exist_ok=True)
 
     is_5090_like = gpu_info["is_blackwell"] and gpu_info["vram_gib"] >= 28.0
+    # On 24 GiB Ada/Ampere GPUs (e.g. RTX 4090 22-24 GiB), omit --cache-backbone-bf16 (~14 GiB):
+    # packed INT4 Backbone (~5.5 GiB) + packed INT8 Refiner (~9.5 GiB) ~= 15 GiB fits together in HBM
+    # without Unified Memory PCIe thrashing (~2x faster: 288x2 13.6->24.5 fps, 384x2 8.9->15.6+ fps).
     cache_flags = (
         ["--cache-backbone-mxfp8", "--cache-refiner-mxfp8", "--sage-attention", "all"]
         if is_5090_like
-        else ["--cache-backbone-bf16", "--sage-attention", "all"]
+        else ["--sage-attention", "all"]
     )
     prompt = (
         "Locked tripod anime portrait of a handsome young man with tousled dark hair and warm amber eyes "
@@ -416,8 +419,8 @@ def run_s3_clips(
         "engine": "vidu-s3",
         "gpu": gpu_info["name"],
         "sm": gpu_info["sm"],
-        "cache_mode": "MXFP8 双常驻" if ready.get("keep_both_resident") else ("MXFP8" if is_5090_like else "BF16 缓存"),
-        "cache_mode_en": "MXFP8 Dual-Resident" if ready.get("keep_both_resident") else ("MXFP8" if is_5090_like else "BF16 Cache"),
+        "cache_mode": "MXFP8 双常驻" if ready.get("keep_both_resident") else ("MXFP8" if is_5090_like else "INT4/INT8 紧凑常驻"),
+        "cache_mode_en": "MXFP8 Dual-Resident" if ready.get("keep_both_resident") else ("MXFP8" if is_5090_like else "INT4/INT8 Compact"),
         "width": W,
         "height": H,
         "base_size": [w0, h0],

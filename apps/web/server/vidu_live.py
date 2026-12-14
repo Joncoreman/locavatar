@@ -249,7 +249,10 @@ def detect_gpu_profile(engine_path):
         flags = ["--cache-backbone-mxfp8", "--cache-refiner-mxfp8", "--sage-attention", "all"]
         default_size = portraits.DEFAULT_SIZE
     elif major >= 8 and vram_gib >= 20.0:
-        flags = ["--cache-backbone-bf16", "--sage-attention", "all"]
+        # On 24 GiB GPUs (RTX 4090 / 3090), omit --cache-backbone-bf16 (~14 GiB) in --live-worker:
+        # packed INT4 Backbone + packed INT8 Refiner (~15 GiB total) stays hot in HBM without PCIe
+        # Unified Memory thrashing, ~2x faster (288x2 ~24.5 fps, 384x2 ~15.6 fps).
+        flags = ["--sage-attention", "all"]
         default_size = "288x2"
     elif major > 0 and major < 8:
         flags = ["--fast-math"]
