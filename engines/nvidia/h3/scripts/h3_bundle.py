@@ -9,12 +9,23 @@ import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 
-DEFAULT_H3_MODEL_ROOT = Path(
-    os.environ.get(
-        "LOCAVATAR_H3_MODELS",
-        "/mnt/WujieAITeam/private/zgp/locraft/locavatar/SenseNova-Realita-V1.0-Comfyui",
-    )
-)
+def _default_h3_model_root() -> Path:
+    env = os.environ.get("LOCAVATAR_H3_MODELS")
+    if env:
+        return Path(env)
+    repo_root = Path(__file__).resolve().parents[4]
+    for candidate in (
+        repo_root / "models" / "h3-realtime",
+        repo_root / "models" / "SenseNova-Realita-V1.0-Comfyui",
+        repo_root.parent / "models" / "h3-realtime",
+        repo_root.parent / "models" / "SenseNova-Realita-V1.0-Comfyui",
+    ):
+        if candidate.is_dir():
+            return candidate
+    return repo_root / "models" / "h3-realtime"
+
+
+DEFAULT_H3_MODEL_ROOT = _default_h3_model_root()
 
 DIT_VARIANTS = {
     "nvfp4-svdquant": "minimax_h3_sensenova_realita_v1_pruned_svdquant_nvfp4.safetensors",

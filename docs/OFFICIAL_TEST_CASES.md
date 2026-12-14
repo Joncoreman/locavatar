@@ -9,7 +9,7 @@
 - **上游代码与输入**：`https://github.com/OpenSenseNova/SenseNova-Realita`
 - **完整 Prompt 清单**：[`examples/examples.json`](https://raw.githubusercontent.com/OpenSenseNova/SenseNova-Realita/main/examples/examples.json)（共 30 组输入，其中下方 8 组同时具备官方完整输入 + 官方输出视频）
 - **官网展示页**：`https://www.sensenova.ai/realita`
-- **本地已缓存目录**（4090 机）：`/mnt/WujieAITeam/private/zgp/locraft/locavatar/realita-official-matrix/official_inputs/`
+- **本地统一输入生成**：运行 `.venv/bin/python benchmarks/official/prepare_official_inputs.py` 将全部 18 组用例下载并整理至 `<benchmark_dir>/inputs/`（默认 `../official_benchmark/inputs/`）
 
 ### 1. `RefA2V`（图片 + 驱动音频 → 严格对口型，数字人核心场景，2 个）
 

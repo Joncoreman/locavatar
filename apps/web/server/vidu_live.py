@@ -1559,9 +1559,22 @@ def main():
                         help="Path to vidu_generate binary (auto-detected beside --engine if omitted)")
     parser.add_argument("--h3-engine", type=lambda value: Path(value).resolve(), default=None,
                         help="Path to h3_stream_daemon binary (auto-detected beside --engine if omitted)")
+    _repo_root = Path(__file__).resolve().parents[3]
+    _default_h3_models = next(
+        (
+            p for p in (
+                _repo_root / "models" / "h3-realtime",
+                _repo_root / "models" / "SenseNova-Realita-V1.0-Comfyui",
+                _repo_root.parent / "models" / "h3-realtime",
+                _repo_root.parent / "models" / "SenseNova-Realita-V1.0-Comfyui",
+            )
+            if p.is_dir()
+        ),
+        _repo_root / "models" / "h3-realtime",
+    )
     parser.add_argument("--h3-models", type=lambda value: Path(value).resolve(),
-                        default=Path("/mnt/WujieAITeam/private/zgp/locraft/locavatar/SenseNova-Realita-V1.0-Comfyui"),
-                        help="SenseNova-Realita-V1.0 (H3) ComfyUI model root when --engine-type h3")
+                        default=_default_h3_models,
+                        help="H3 Realtime (SenseNova-Realita-V1.0) model root when --engine-type h3")
     parser.add_argument("--h3-variant", default="nvfp4-base",
                         help="H3 DiT variant (nvfp4-base [default: 4-step Renoise + FAST8], nvfp4-dwd [2-step], int8)")
     parser.add_argument("--h3-lora", default=None,

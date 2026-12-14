@@ -5,7 +5,15 @@ set -euo pipefail
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 venv="${VENV:-$root/.venv}"
 models="${MODELS:-$root/models/avatar-mini-int4}"
-h3_models="${H3_MODELS:-/mnt/WujieAITeam/private/zgp/locraft/locavatar/SenseNova-Realita-V1.0-Comfyui}"
+if [[ -n "${H3_MODELS:-}" ]]; then
+  h3_models="$H3_MODELS"
+elif [[ -d "$root/models/h3-realtime" ]]; then
+  h3_models="$root/models/h3-realtime"
+elif [[ -d "$root/models/SenseNova-Realita-V1.0-Comfyui" ]]; then
+  h3_models="$root/models/SenseNova-Realita-V1.0-Comfyui"
+else
+  h3_models="$root/models/h3-realtime"
+fi
 engine_type="${ENGINE_TYPE:-h3}"
 
 cd "$root"

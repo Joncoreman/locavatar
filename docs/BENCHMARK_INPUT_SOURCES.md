@@ -1,6 +1,6 @@
 # 官方基准测试用例本地输入清单与来源记录（共 18 组）
 
-本目录 `/root/locraft/official_benchmark/inputs/<case_id>/` 已将全部 18 组官方用例的 **参考图 (`ref.png`)、统一 5 秒驱动音频 (`driving_5s.wav`)、统一文本 Prompt (`prompt.txt`) 及官方输出对照视频 (`official_5s.mp4`)** 完整保存在本地。
+评测目录 `<benchmark_dir>/inputs/<case_id>/`（默认 `../official_benchmark/inputs/<case_id>/`，由 `benchmarks/official/prepare_official_inputs.py` 生成）已将全部 18 组官方用例的 **参考图 (`ref.png`)、统一 5 秒驱动音频 (`driving_5s.wav`)、统一文本 Prompt (`prompt.txt`) 及官方输出对照视频 (`official_5s.mp4`)** 完整保存在本地。
 
 - **统一输入策略**：所有 18 组用例在 **Vidu S3** 与 **SenseNova-Realita (H3)** 上均采用**同一张参考图 + 同一条 5 秒驱动音频 (`driving_5s.wav`) + 对应场景 Prompt**，确保输入（图+音+文）与输出（音轨+画面场景）100% 统一：
   - **H3 官方 RefA2V（2 组）**：直接取官方 `reference.jpg` + `audio.wav`（截取前 5s）+ `examples.json` 原生 Prompt。
