@@ -100,6 +100,29 @@
 
 ---
 
+## 实时全链路工作流
+
+```mermaid
+flowchart LR
+    Browser["浏览器麦克风与 Web UI"] -->|WebRTC / WebSocket| Bridge["Python 媒体桥接服务"]
+    Bridge --> VAD["Silero VAD（0.4s 静音断句）"]
+    VAD --> ASR["SenseVoice-Small-INT8（ASR）"]
+    ASR --> LLM["内置回复 / OpenAI 兼容 LLM"]
+    LLM --> TTS["MOSS-TTS-Nano-100M（48kHz CUDA）"]
+    TTS -->|驱动语音| Engine{"双视频生成引擎"}
+    Engine -->|Vidu S3| S3["vidu_generate --live-worker（0.5s 窗口）"]
+    Engine -->|Realita H3| H3["h3_stream_daemon（17 帧因果流式）"]
+    S3 --> SR["NanoVSR 2× GPU 实时超分"]
+    H3 --> SR
+    SR -->|RGB24 + 48kHz PCM| Bridge
+    Bridge -->|平滑交叉淡入 & 毫秒打断| Browser
+```
+
+- **毫秒级抢话打断与无缝过渡**：用户在数字人说话途中开口时，于下一个流式窗口边界协作式取消当前渲染并平滑切回待机循环。
+- **免重启切换音色与双引擎**：切换 TTS 音色保持视频引擎常驻显存；同时部署双引擎时支持在 Web 界面直接切换 **Vidu S3** 与 **SenseNova-Realita H3**。
+
+---
+
 ## 快速上手
 
 为保持首页简洁，详细环境准备、编译参数、模型清单、多卡与 RTX 4090 指南已整理至独立文档，也可直接展开下方折叠栏复制命令：

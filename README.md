@@ -100,6 +100,29 @@ Strictly controlled A/B (same SVDQuant-r32 NVFP4 DiT, 4-bit Qwen3-VL-32B, seed &
 
 ---
 
+## Real-Time Pipeline
+
+```mermaid
+flowchart LR
+    Browser["Browser Mic & Web UI"] -->|WebRTC / WebSocket| Bridge["Python Media Bridge"]
+    Bridge --> VAD["Silero VAD (0.4s Endpoint)"]
+    VAD --> ASR["SenseVoice-Small-INT8 (ASR)"]
+    ASR --> LLM["Built-in / OpenAI-Compatible LLM"]
+    LLM --> TTS["MOSS-TTS-Nano-100M (48kHz CUDA)"]
+    TTS -->|Driving Audio| Engine{"Dual Video Engine"}
+    Engine -->|Vidu S3| S3["vidu_generate --live-worker (0.5s Windows)"]
+    Engine -->|Realita H3| H3["h3_stream_daemon (17f Causal KV-Cache)"]
+    S3 --> SR["NanoVSR 2x GPU Super-Resolution"]
+    H3 --> SR
+    SR -->|RGB24 + 48kHz PCM| Bridge
+    Bridge -->|Crossfade & Barge-In| Browser
+```
+
+- **Instant Barge-In & Cooperative Cancellation**: Speaking mid-reply cancels the active generation at the next streaming window boundary with seamless idle crossfade.
+- **Fast Voice & Engine Switching**: Switching TTS voices keeps the video worker resident in VRAM; switching between **Vidu S3** and **SenseNova-Realita H3** is supported directly from the Web UI when both engines are built.
+
+---
+
 ## Quick Start
 
 Detailed installation, build, CLI flags, multi-GPU, and RTX 4090 sync guides live in dedicated docs so this README stays concise:
