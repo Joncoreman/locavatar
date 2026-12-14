@@ -289,3 +289,11 @@ LocAvatar builds on and draws inspiration from the following open-source models,
 - **Other Components**: Qwen3-VL-32B (Apache-2.0), NanoVSR (MIT), Silero VAD (MIT), CUTLASS (BSD-3-Clause), FlashAttention (BSD-3-Clause), SageAttention (Apache-2.0).
 
 See [NOTICE](NOTICE) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for complete legal notices and per-component license terms.
+
+---
+
+## Community
+
+<p align="center">
+  <img src="assets/demo/locavatar%E4%BA%A4%E6%B5%81%E7%BE%A4.png" width="240" alt="Scan to join the LocAvatar WeChat community group" />
+</p>
